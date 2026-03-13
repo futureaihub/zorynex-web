@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChainBreak — Supplier Obligation State Engine | Zorynex Infrastructure</title>
+<meta name="description" content="ChainBreak continuously monitors whether your suppliers satisfy their contractual obligations. Stop discovering compliance failures through audits. Start knowing before shipments arrive.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,600;0,900;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #0a0a0a;
+    --white: #f5f2ed;
+    --red: #c8392b;
+    --red-dim: #7a211a;
+    --amber: #d4820a;
+    --green: #1a6b3a;
+    --border: rgba(245,242,237,0.12);
+    --mono: 'DM Mono', monospace;
+    --serif: 'Fraunces', serif;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: var(--sans);
+    font-weight: 300;
+    overflow-x: hidden;
+    cursor: default;
+  }
+
+  /* NOISE TEXTURE */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 48px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,10,10,0.85);
+    backdrop-filter: blur(12px);
+  }
+
+  .nav-logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: var(--white);
+    opacity: 0.7;
+    text-decoration: none;
+  }
+
+  .nav-logo span {
+    color: var(--red);
+    opacity: 1;
+  }
+
+  .nav-cta {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    color: var(--white);
+    text-decoration: none;
+    border: 1px solid var(--border);
+    padding: 8px 20px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .nav-cta:hover {
+    border-color: var(--red);
+    color: var(--red);
+  }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    padding: 120px 48px 80px;
+    gap: 80px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute;
+    top: -200px; right: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(200,57,43,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.1s forwards;
+  }
+
+  .hero-headline {
+    font-family: var(--serif);
+    font-size: clamp(42px, 5vw, 68px);
+    font-weight: 900;
+    line-height: 1.0;
+    letter-spacing: -0.02em;
+    margin-bottom: 32px;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.2s forwards;
+  }
+
+  .hero-headline em {
+    font-style: italic;
+    font-weight: 300;
+    color: rgba(245,242,237,0.5);
+  }
+
+  .hero-sub {
+    font-size: 17px;
+    line-height: 1.7;
+    color: rgba(245,242,237,0.6);
+    max-width: 480px;
+    margin-bottom: 48px;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.3s forwards;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.4s forwards;
+  }
+
+  .btn-primary {
+    background: var(--red);
+    color: var(--white);
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: 14px 32px;
+    transition: all 0.2s;
+    display: inline-block;
+  }
+
+  .btn-primary:hover {
+    background: #e8453a;
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary {
+    color: rgba(245,242,237,0.5);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: color 0.2s;
+  }
+
+  .btn-secondary:hover { color: var(--white); }
+
+  /* HERO RIGHT — TERMINAL */
+  .hero-terminal {
+    background: #0f0f0f;
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.8;
+    opacity: 0;
+    animation: fadeUp 0.8s 0.5s forwards;
+    position: relative;
+  }
+
+  .terminal-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .terminal-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+
+  .terminal-dot.red { background: #c8392b; }
+  .terminal-dot.yellow { background: #d4820a; }
+  .terminal-dot.green { background: #1a6b3a; }
+
+  .terminal-title {
+    margin-left: 8px;
+    color: rgba(245,242,237,0.3);
+    font-size: 11px;
+  }
+
+  .terminal-body {
+    padding: 24px;
+  }
+
+  .t-comment { color: rgba(245,242,237,0.25); }
+  .t-key { color: #d4820a; }
+  .t-val { color: #6db88a; }
+  .t-red { color: #e8453a; }
+  .t-white { color: var(--white); }
+  .t-dim { color: rgba(245,242,237,0.4); }
+
+  .breach-alert {
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: rgba(200,57,43,0.1);
+    border-left: 3px solid var(--red);
+  }
+
+  /* PAIN STATS */
+  .stats {
+    padding: 80px 48px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+
+  .stat {
+    padding: 40px 40px;
+    border-right: 1px solid var(--border);
+    opacity: 0;
+    animation: fadeUp 0.6s forwards;
+  }
+
+  .stat:last-child { border-right: none; }
+  .stat:nth-child(1) { animation-delay: 0.1s; }
+  .stat:nth-child(2) { animation-delay: 0.2s; }
+  .stat:nth-child(3) { animation-delay: 0.3s; }
+  .stat:nth-child(4) { animation-delay: 0.4s; }
+
+  .stat-number {
+    font-family: var(--serif);
+    font-size: 48px;
+    font-weight: 900;
+    color: var(--red);
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+
+  .stat-label {
+    font-size: 13px;
+    color: rgba(245,242,237,0.5);
+    line-height: 1.5;
+  }
+
+  /* PROBLEM */
+  .problem {
+    padding: 120px 48px;
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 120px;
+    align-items: start;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 24px;
+  }
+
+  .section-title {
+    font-family: var(--serif);
+    font-size: clamp(32px, 3.5vw, 48px);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .section-title em {
+    font-style: italic;
+    font-weight: 300;
+    color: rgba(245,242,237,0.4);
+  }
+
+  .problem-story {
+    padding-top: 8px;
+  }
+
+  .story-para {
+    font-size: 16px;
+    line-height: 1.8;
+    color: rgba(245,242,237,0.65);
+    margin-bottom: 24px;
+  }
+
+  .story-quote {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-style: italic;
+    font-weight: 300;
+    color: var(--white);
+    line-height: 1.5;
+    padding: 32px 0 32px 32px;
+    border-left: 2px solid var(--red);
+    margin: 40px 0;
+  }
+
+  .cost-callout {
+    background: rgba(200,57,43,0.06);
+    border: 1px solid rgba(200,57,43,0.2);
+    padding: 24px 28px;
+    margin-top: 32px;
+  }
+
+  .cost-callout-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--red);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .cost-callout-text {
+    font-size: 15px;
+    color: rgba(245,242,237,0.7);
+    line-height: 1.6;
+  }
+
+  /* HOW IT WORKS */
+  .how {
+    padding: 120px 48px;
+    border-top: 1px solid var(--border);
+  }
+
+  .how-header {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    margin-bottom: 80px;
+    align-items: end;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .step {
+    background: var(--black);
+    padding: 40px 32px;
+    position: relative;
+  }
+
+  .step-number {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--red);
+    letter-spacing: 0.1em;
+    margin-bottom: 20px;
+  }
+
+  .step-title {
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    line-height: 1.2;
+  }
+
+  .step-desc {
+    font-size: 14px;
+    color: rgba(245,242,237,0.5);
+    line-height: 1.7;
+  }
+
+  /* DIFFERENTIATION */
+  .diff {
+    padding: 120px 48px;
+    border-top: 1px solid var(--border);
+  }
+
+  .diff-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    margin-top: 64px;
+    background: var(--border);
+  }
+
+  .diff-card {
+    background: var(--black);
+    padding: 48px 40px;
+  }
+
+  .diff-card.highlight {
+    background: #0f0f0f;
+  }
+
+  .diff-icon {
+    font-size: 24px;
+    margin-bottom: 20px;
+  }
+
+  .diff-title {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  .diff-desc {
+    font-size: 14px;
+    color: rgba(245,242,237,0.5);
+    line-height: 1.7;
+  }
+
+  /* WHO */
+  .who {
+    padding: 120px 48px;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 120px;
+    align-items: start;
+  }
+
+  .personas {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .persona {
+    padding: 28px 32px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .persona:hover, .persona.active {
+    border-color: var(--red);
+    background: rgba(200,57,43,0.04);
+  }
+
+  .persona-role {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--red);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .persona-title {
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  .persona-pain {
+    font-size: 13px;
+    color: rgba(245,242,237,0.45);
+    line-height: 1.6;
+  }
+
+  /* PILOT */
+  .pilot {
+    padding: 120px 48px;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: center;
+  }
+
+  .pilot-title {
+    font-family: var(--serif);
+    font-size: clamp(36px, 4vw, 56px);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin-bottom: 24px;
+  }
+
+  .pilot-title em {
+    font-style: italic;
+    font-weight: 300;
+    color: rgba(245,242,237,0.4);
+  }
+
+  .pilot-desc {
+    font-size: 16px;
+    color: rgba(245,242,237,0.6);
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+
+  .pilot-terms {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  .pilot-term {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 14px;
+    color: rgba(245,242,237,0.6);
+  }
+
+  .pilot-term-check {
+    color: var(--red);
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  /* FORM */
+  .pilot-form {
+    background: #0f0f0f;
+    border: 1px solid var(--border);
+    padding: 48px 40px;
+  }
+
+  .form-title {
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  .form-subtitle {
+    font-size: 13px;
+    color: rgba(245,242,237,0.4);
+    margin-bottom: 32px;
+    font-family: var(--mono);
+  }
+
+  .form-group {
+    margin-bottom: 20px;
+  }
+
+  .form-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(245,242,237,0.4);
+    margin-bottom: 8px;
+  }
+
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    background: rgba(245,242,237,0.04);
+    border: 1px solid var(--border);
+    color: var(--white);
+    font-family: var(--sans);
+    font-size: 14px;
+    padding: 12px 16px;
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--red);
+  }
+
+  .form-select option { background: #1a1a1a; }
+
+  .form-textarea {
+    resize: vertical;
+    min-height: 100px;
+    font-family: var(--sans);
+  }
+
+  .form-submit {
+    width: 100%;
+    background: var(--red);
+    color: var(--white);
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: none;
+    padding: 16px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: background 0.2s;
+  }
+
+  .form-submit:hover { background: #e8453a; }
+
+  .form-note {
+    font-size: 11px;
+    color: rgba(245,242,237,0.25);
+    text-align: center;
+    margin-top: 16px;
+    font-family: var(--mono);
+  }
+
+  /* FOOTER */
+  footer {
+    padding: 48px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .footer-brand {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: rgba(245,242,237,0.3);
+  }
+
+  .footer-brand span { color: var(--red); }
+
+  .footer-by {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: rgba(245,242,237,0.2);
+    letter-spacing: 0.05em;
+  }
+
+  /* SUCCESS STATE */
+  .form-success {
+    display: none;
+    text-align: center;
+    padding: 48px 0;
+  }
+
+  .form-success-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+  }
+
+  .form-success-title {
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  .form-success-text {
+    font-size: 14px;
+    color: rgba(245,242,237,0.5);
+    line-height: 1.7;
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  .cursor {
+    animation: blink 1s infinite;
+    color: var(--red);
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    nav { padding: 16px 24px; }
+    .hero { grid-template-columns: 1fr; padding: 100px 24px 60px; gap: 48px; }
+    .hero::after { display: none; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stat { border-right: none; border-bottom: 1px solid var(--border); }
+    .problem { grid-template-columns: 1fr; gap: 48px; padding: 80px 24px; }
+    .how { padding: 80px 24px; }
+    .how-header { grid-template-columns: 1fr; gap: 32px; }
+    .steps { grid-template-columns: 1fr; }
+    .diff { padding: 80px 24px; }
+    .diff-grid { grid-template-columns: 1fr; }
+    .who { grid-template-columns: 1fr; gap: 48px; padding: 80px 24px; }
+    .pilot { grid-template-columns: 1fr; gap: 48px; padding: 80px 24px; }
+    footer { flex-direction: column; gap: 16px; padding: 32px 24px; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">ZORYNEX<span>/</span>CHAINBREAK</a>
+  <a href="#pilot" class="nav-cta">Request Pilot</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-left">
+    <div class="hero-eyebrow">Supplier Obligation State Engine</div>
+    <h1 class="hero-headline">
+      Your contracts<br>said one thing.<br><em>Reality did<br>something else.</em>
+    </h1>
+    <p class="hero-sub">
+      ChainBreak continuously monitors whether your suppliers satisfy their contractual obligations — certifications, compliance regimes, SLAs, financial requirements — and tells you before it costs millions.
+    </p>
+    <div class="hero-actions">
+      <a href="#pilot" class="btn-primary">Request a Pilot</a>
+      <a href="#how" class="btn-secondary">See how it works →</a>
+    </div>
+  </div>
+
+  <div class="hero-terminal">
+    <div class="terminal-header">
+      <div class="terminal-dot red"></div>
+      <div class="terminal-dot yellow"></div>
+      <div class="terminal-dot green"></div>
+      <span class="terminal-title">chainbreak — breach detection</span>
+    </div>
+    <div class="terminal-body">
+      <div><span class="t-comment">// Verification sweep — 06:00 UTC</span></div>
+      <div><span class="t-dim">supplier:</span> <span class="t-white">Precision Parts Inc</span></div>
+      <div><span class="t-dim">obligation:</span> <span class="t-white">ITAR Registration</span></div>
+      <div><span class="t-dim">checking:</span> <span class="t-white">expiry_date_checker</span></div>
+      <br>
+      <div class="breach-alert">
+        <div><span class="t-red">⚠ BREACH DETECTED</span></div>
+        <div><span class="t-key">severity:</span> <span class="t-red">CRITICAL</span></div>
+        <div><span class="t-key">regulatory_flags:</span> <span class="t-red">["ITAR"]</span></div>
+        <div><span class="t-key">days_overdue:</span> <span class="t-red">435</span></div>
+        <div><span class="t-key">exposure_usd:</span> <span class="t-red">$800,000</span></div>
+      </div>
+      <br>
+      <div><span class="t-key">action:</span> <span class="t-val">"IMMEDIATE: Halt all shipments.</span></div>
+      <div><span class="t-val">&nbsp;Notify Legal + Export Control</span></div>
+      <div><span class="t-val">&nbsp;within 24 hours."</span></div>
+      <br>
+      <div><span class="t-dim">audit_chain:</span> <span class="t-val">intact ✓</span></div>
+      <div><span class="t-dim">signature:</span> <span class="t-val">06d9259ad493f249...</span></div>
+      <div><span class="cursor">█</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<section class="stats">
+  <div class="stat">
+    <div class="stat-number">$184B</div>
+    <div class="stat-label">Annual cost of supply chain compliance failures globally</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">$4.2M</div>
+    <div class="stat-label">Average cost of a single product recall in industrial manufacturing</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">67%</div>
+    <div class="stat-label">Of supplier quality escapes trace to lapsed certifications</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">14wk</div>
+    <div class="stat-label">Average lag between a compliance breach and its detection</div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section class="problem">
+  <div>
+    <div class="section-label">The Problem</div>
+    <h2 class="section-title">CLM tools store contracts.<br><em>Nobody monitors them.</em></h2>
+  </div>
+  <div class="problem-story">
+    <p class="story-para">
+      A supplier's ISO 9001 certification lapses on March 14th. Nobody notices — the CLM system only stores the PDF. On April 2nd, 40,000 precision components arrive. They're accepted, installed into sub-assemblies, shipped to an OEM customer.
+    </p>
+    <p class="story-para">
+      Three weeks later, the OEM's audit team flags the non-conforming supplier certification. The entire lot is recalled, quarantined, re-inspected.
+    </p>
+
+    <div class="story-quote">
+      "The contract said one thing. Reality did something else. Nobody knew until the product was already in the field."
+    </div>
+
+    <p class="story-para">
+      This is not an edge case. It is the baseline operating condition at virtually every manufacturer with more than 200 active suppliers. Procurement managers track cert expiry in spreadsheets. Quality engineers maintain scorecards in separate systems. Compliance tracks ITAR in yet another tool. None of these talk to each other.
+    </p>
+
+    <div class="cost-callout">
+      <div class="cost-callout-label">Real Cost Structure — Aerospace Tier-1</div>
+      <div class="cost-callout-text">
+        800 active sub-suppliers · $3.4M/yr on manual cert tracking headcount · 2.3 quality escapes/yr from undetected obligation drift · $1.8M per incident · <strong>~$7.5M total annual pain</strong>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="how-header">
+    <div>
+      <div class="section-label">How It Works</div>
+      <h2 class="section-title">From contract PDF<br><em>to live compliance state</em><br>in minutes.</h2>
+    </div>
+    <p style="font-size:15px; color:rgba(245,242,237,0.5); line-height:1.8;">
+      ChainBreak is not a document management tool. It is a continuous state verification engine that treats supplier obligations as live assertions that must be proved true — not filed and forgotten.
+    </p>
+  </div>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-number">01 — INGEST</div>
+      <div class="step-title">Upload Contract PDF</div>
+      <div class="step-desc">ChainBreak parses your executed supply agreements and extracts every time-bound obligation — certifications, SLAs, compliance regimes, financial thresholds — into typed machine-readable records.</div>
+    </div>
+    <div class="step">
+      <div class="step-number">02 — CONFIRM</div>
+      <div class="step-title">SQE Reviews & Confirms</div>
+      <div class="step-desc">Your Supplier Quality Engineer reviews extracted obligations in 2–4 minutes. Ambiguous clauses are flagged. Confirmed obligations are locked and assigned continuous verification schedules.</div>
+    </div>
+    <div class="step">
+      <div class="step-number">03 — VERIFY</div>
+      <div class="step-title">Continuous Background Checks</div>
+      <div class="step-desc">The verification engine runs every 6 hours against external data sources. Certification expiry, compliance regime status, financial health. Every result is timestamped and cryptographically signed.</div>
+    </div>
+    <div class="step">
+      <div class="step-number">04 — DETECT</div>
+      <div class="step-title">Breach Detected & Scored</div>
+      <div class="step-desc">When a supplier drifts from their contractual state, ChainBreak calculates financial exposure from open POs, classifies severity, flags regulatory implications, and generates a structured breach record.</div>
+    </div>
+    <div class="step">
+      <div class="step-number">05 — ALERT</div>
+      <div class="step-title">Actionable Alerts Dispatched</div>
+      <div class="step-desc">Not a raw data dump — a structured alert with supplier name, obligation breached, days non-compliant, open PO value at risk, and a specific recommended action. Delivered via email, Slack, or PagerDuty.</div>
+    </div>
+    <div class="step">
+      <div class="step-number">06 — AUDIT</div>
+      <div class="step-title">Signed Audit Package on Demand</div>
+      <div class="step-desc">Every verification event is stored in an immutable, cryptographically chained audit log. When a customer auditor asks "how did you know?" — the answer is a signed export, not a spreadsheet.</div>
+    </div>
+  </div>
+</section>
+
+<!-- DIFFERENTIATION -->
+<section class="diff">
+  <div class="section-label">Why ChainBreak</div>
+  <h2 class="section-title">Every existing tool answers:<br><em>"What does this contract say?"</em><br>ChainBreak answers something different.</h2>
+
+  <div class="diff-grid">
+    <div class="diff-card highlight">
+      <div class="diff-icon">⛓</div>
+      <div class="diff-title">Continuous State Verification</div>
+      <div class="diff-desc">Not document storage. Not annual audits. Scheduled verifications every 6 hours against certification registries, regulatory databases, and financial data sources. The compliance state is always current.</div>
+    </div>
+    <div class="diff-card">
+      <div class="diff-icon">💰</div>
+      <div class="diff-title">Financial Exposure Scoring</div>
+      <div class="diff-desc">Every breach is correlated with open purchase order data to calculate real-time financial exposure. Your alerts come with a dollar figure, not just a status flag. CRITICAL means $800K at risk, not just "bad."</div>
+    </div>
+    <div class="diff-card">
+      <div class="diff-icon">🔐</div>
+      <div class="diff-title">Cryptographic Audit Chain</div>
+      <div class="diff-desc">Every verification event is HMAC-signed and stored in an append-only chain with content hashes linking each record to the previous. AS9100 and ISO 13485 audit packages generated on demand.</div>
+    </div>
+    <div class="diff-card highlight">
+      <div class="diff-icon">⚡</div>
+      <div class="diff-title">14 Weeks → Same Day</div>
+      <div class="diff-desc">The industry average lag between a supplier compliance breach and its detection is 14 weeks. ChainBreak detects the same breach within hours of the next scheduled verification sweep. Before shipments. Before the recall.</div>
+    </div>
+  </div>
+</section>
+
+<!-- WHO -->
+<section class="who">
+  <div>
+    <div class="section-label">Who It's For</div>
+    <h2 class="section-title">Built for industrial manufacturing supply chains.</h2>
+  </div>
+  <div class="personas">
+    <div class="persona active">
+      <div class="persona-role">Primary User</div>
+      <div class="persona-title">Supplier Quality Engineer</div>
+      <div class="persona-pain">Manually tracks 300–800 supplier certifications in spreadsheets. Spends 40% of their week on cert renewal reminders. Gets blamed when a quality escape occurs despite having no reliable monitoring infrastructure.</div>
+    </div>
+    <div class="persona">
+      <div class="persona-role">Economic Buyer</div>
+      <div class="persona-title">VP of Procurement / CPO</div>
+      <div class="persona-pain">Cannot get a real-time view of supply chain compliance. Discovers problems through audits, customer complaints, or manufacturing stoppages. Owns the financial liability when things break.</div>
+    </div>
+    <div class="persona">
+      <div class="persona-role">Legal Stakeholder</div>
+      <div class="persona-title">Compliance & Export Control Officer</div>
+      <div class="persona-pain">Responsible for ITAR, REACH, RoHS, DFARS clause flow-down. Currently relies on email confirmations and PDF uploads. No live verification between annual audits. One ITAR violation = $1M criminal penalty.</div>
+    </div>
+    <div class="persona">
+      <div class="persona-role">Industries</div>
+      <div class="persona-title">Aerospace · Defense · Medical Devices · Automotive · Semiconductors</div>
+      <div class="persona-pain">Any manufacturer with 200+ active suppliers, regulated supply chains, or OEM customer audit obligations.</div>
+    </div>
+  </div>
+</section>
+
+<!-- PILOT CTA -->
+<section class="pilot" id="pilot">
+  <div>
+    <div class="section-label">90-Day Pilot</div>
+    <h2 class="pilot-title">Free pilot.<br><em>Real suppliers.<br>Real contracts.</em></h2>
+    <p class="pilot-desc">
+      We're running a limited free pilot with 3 design partner manufacturers. You get full access to ChainBreak for 90 days. We get a case study.
+    </p>
+    <p class="pilot-desc">
+      No implementation fees. No integration required to start. Your SQE is running live compliance verification within one business day of onboarding.
+    </p>
+    <div class="pilot-terms">
+      <div class="pilot-term">
+        <span class="pilot-term-check">→</span>
+        <span>Up to 50 suppliers and 200 obligations monitored</span>
+      </div>
+      <div class="pilot-term">
+        <span class="pilot-term-check">→</span>
+        <span>Full breach detection, alert channels, and audit export</span>
+      </div>
+      <div class="pilot-term">
+        <span class="pilot-term-check">→</span>
+        <span>Direct access to founder for onboarding and configuration</span>
+      </div>
+      <div class="pilot-term">
+        <span class="pilot-term-check">→</span>
+        <span>No obligation to continue. No credit card required.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="pilot-form">
+    <div id="formContent">
+      <div class="form-title">Request a Pilot</div>
+      <div class="form-subtitle">Response within 24 hours</div>
+
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input type="text" class="form-input" id="fname" placeholder="Shaik Hanif">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Work Email</label>
+        <input type="email" class="form-input" id="femail" placeholder="you@company.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Company</label>
+        <input type="text" class="form-input" id="fcompany" placeholder="Acme Aerospace">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Your Role</label>
+        <select class="form-select" id="frole">
+          <option value="">Select role...</option>
+          <option>Supplier Quality Engineer</option>
+          <option>VP of Procurement / CPO</option>
+          <option>Compliance / Export Control Officer</option>
+          <option>Supply Chain Director</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Number of Active Suppliers</label>
+        <select class="form-select" id="fsuppliers">
+          <option value="">Select range...</option>
+          <option>Under 100</option>
+          <option>100–500</option>
+          <option>500–2,000</option>
+          <option>2,000+</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">What's your biggest compliance headache? (optional)</label>
+        <textarea class="form-textarea" id="fpain" placeholder="Cert expiry tracking, ITAR monitoring, audit preparation..."></textarea>
+      </div>
+      <button class="form-submit" onclick="submitForm()">Request Pilot Access →</button>
+      <div class="form-note">Pilots are limited. We review each application personally.</div>
+    </div>
+
+    <div class="form-success" id="formSuccess">
+      <div class="form-success-icon">✓</div>
+      <div class="form-success-title">Request received.</div>
+      <div class="form-success-text">
+        Shaik Hanif will review your application personally and respond within 24 hours at <strong>zorynexfounder@gmail.com</strong>.<br><br>
+        We run a limited pilot — every applicant gets a direct conversation, not an automated sequence.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-brand">ZORYNEX<span>/</span>CHAINBREAK — Supplier Obligation State Engine</div>
+  <div class="footer-by">Built by Shaik Hanif · zorynexfounder@gmail.com</div>
+</footer>
+
+<script>
+  function submitForm() {
+    const name = document.getElementById('fname').value.trim();
+    const email = document.getElementById('femail').value.trim();
+    const company = document.getElementById('fcompany').value.trim();
+
+    if (!name || !email || !company) {
+      alert('Please fill in your name, email, and company.');
+      return;
+    }
+
+    // Build mailto link with form data
+    const role = document.getElementById('frole').value;
+    const suppliers = document.getElementById('fsuppliers').value;
+    const pain = document.getElementById('fpain').value;
+
+    const subject = encodeURIComponent(`ChainBreak Pilot Request — ${company}`);
+    const body = encodeURIComponent(
+      `Name: ${name}\nEmail: ${email}\nCompany: ${company}\nRole: ${role}\nSuppliers: ${suppliers}\n\nPain Point:\n${pain}`
+    );
+
+    window.location.href = `mailto:zorynexfounder@gmail.com?subject=${subject}&body=${body}`;
+
+    // Show success state
+    setTimeout(() => {
+      document.getElementById('formContent').style.display = 'none';
+      document.getElementById('formSuccess').style.display = 'block';
+    }, 500);
+  }
+
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.style.opacity = '1';
+        entry.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.step, .diff-card, .persona, .stat').forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(20px)';
+    el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+    observer.observe(el);
+  });
+</script>
+</body>
+</html>
